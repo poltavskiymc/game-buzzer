@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Баззер — Ведущий</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #fff;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      grid-template-rows: auto 1fr;
+    }
+
+    /* ── Header ── */
+    header {
+      grid-column: 1 / -1;
+      background: #14142a;
+      border-bottom: 1px solid #222;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header h1 { font-size: 1.3rem; }
+    .conn-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #ff4757;
+      transition: background 0.3s;
+      flex-shrink: 0;
+    }
+    .conn-dot.online { background: #2ed573; animation: blink 2s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    .conn-label { font-size: 0.82rem; color: #888; margin-left: -4px; }
+    .player-count { margin-left: auto; font-size: 0.82rem; color: #666; }
+
+    /* Toggle */
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 20px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .toggle-track {
+      width: 40px; height: 22px;
+      border-radius: 11px;
+      background: #333;
+      position: relative;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .toggle-track.on { background: #6c63ff; }
+    .toggle-thumb {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s;
+    }
+    .toggle-track.on .toggle-thumb { transform: translateX(18px); }
+    .toggle-label { font-size: 0.8rem; color: #888; white-space: nowrap; }
+
+    /* ── Sidebar ── */
+    aside {
+      background: #13132a;
+      border-right: 1px solid #222;
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .section-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #555;
+      margin-bottom: 12px;
+    }
+
+    /* Player cards */
+    .player-card {
+      background: #1a1a30;
+      border: 1px solid #2a2a40;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.3s, background 0.3s;
+    }
+    .player-card.buzzing {
+      border-color: #ff4757;
+      background: #2a1f1f;
+      animation: card-flash 0.5s;
+    }
+    @keyframes card-flash {
+      0%,100% { background: #2a1f1f; }
+      50% { background: #3d1f1f; }
+    }
+    .player-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: #6c63ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+      flex-shrink: 0;
+    }
+    .player-info { flex: 1; min-width: 0; }
+    .player-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player-status { font-size: 0.72rem; color: #888; margin-top: 2px; }
+    .audio-icon { font-size: 1rem; }
+    .no-players { color: #555; font-size: 0.85rem; text-align: center; padding: 24px 0; }
+    .player-card.has-audio { cursor: pointer; }
+    .player-card.has-audio:hover { border-color: #6c63ff; background: #1e1e38; }
+    .player-card.playing { border-color: #2ed573 !important; background: #1a2a1f !important; }
+    .play-hint { font-size: 0.68rem; color: #555; margin-top: 2px; }
+
+    /* Score controls */
+    .score-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .score-val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      min-width: 28px;
+      text-align: center;
+      color: #fff;
+    }
+    .score-btn {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      border: none;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.1s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+      flex-shrink: 0;
+    }
+    .score-btn:active { transform: scale(0.88); }
+    .score-btn.plus  { background: #2ed573; color: #0f0f1a; }
+    .score-btn.minus { background: #333; color: #aaa; }
+
+    /* QR section */
+    .qr-section {
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid #222;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .qr-img {
+      width: 180px;
+      height: 180px;
+      border-radius: 12px;
+      background: #fff;
+      display: block;
+      cursor: zoom-in;
+      transition: transform 0.15s;
+    }
+    .qr-img:hover { transform: scale(1.04); }
+    .qr-url {
+      font-size: 0.72rem;
+      color: #666;
+      word-break: break-all;
+      text-align: center;
+    }
+
+    /* QR modal */
+    .qr-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 20px;
+      cursor: zoom-out;
+      display: flex;
+      pointer-events: none;
+      transition: background 0.25s ease;
+    }
+    .qr-modal.open {
+      background: rgba(0,0,0,0.85);
+      pointer-events: all;
+    }
+    .qr-modal-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      transform: scale(0.85);
+      opacity: 0;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .qr-modal.open .qr-modal-inner {
+      transform: scale(1);
+      opacity: 1;
+    }
+    .qr-modal img {
+      width: min(80vw, 80vh);
+      height: min(80vw, 80vh);
+      border-radius: 20px;
+      background: #fff;
+    }
+    .qr-modal-url {
+      font-size: 1.1rem;
+      color: #aaa;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Main ── */
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 40px;
+    }
+
+    .stage-idle { text-align: center; color: #444; }
+    .stage-idle .big-icon { font-size: 5rem; margin-bottom: 16px; }
+    .stage-idle p { font-size: 1.1rem; }
+
+    .buzz-display {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      text-align: center;
+    }
+    .buzz-display.active { display: flex; }
+
+    .buzz-who {
+      font-size: 3.5rem;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #ff6b81, #ff4757);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .buzz-label {
+      font-size: 0.9rem;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .ripple-wrapper {
+      position: relative;
+      width: 160px; height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      border: 3px solid #ff4757;
+      width: 100%; height: 100%;
+      animation: ripple-out 1.2s ease-out forwards;
+      opacity: 0;
+    }
+    @keyframes ripple-out {
+      0%   { transform: scale(0.5); opacity: 0.8; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .buzz-circle {
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff6b81, #c0392b);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      box-shadow: 0 8px 40px rgba(255,71,87,0.5);
+      z-index: 1;
+    }
+    .audio-status { font-size: 0.85rem; color: #666; }
+
+
+    /* History */
+    .history {
+      position: fixed;
+      bottom: 20px; right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+    .history-item {
+      background: #1a1a30;
+      border: 1px solid #2a2a40;
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 0.78rem;
+      color: #888;
+      animation: slide-in 0.3s ease;
+    }
+    @keyframes slide-in {
+      from { transform: translateX(40px); opacity: 0; }
+      to   { transform: translateX(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="conn-dot" id="conn-dot"></div>
+  <h1>🎮 Баззер — Ведущий</h1>
+  <span class="conn-label" id="conn-label">Подключение...</span>
+  <span class="player-count" id="player-count"></span>
+  <div class="toggle-wrap" id="exclusive-toggle" title="Первый нажавший блокирует остальных">
+    <div class="toggle-track on" id="toggle-track">
+      <div class="toggle-thumb"></div>
+    </div>
+    <span class="toggle-label" id="toggle-label">Первый выигрывает</span>
+  </div>
+</header>
+
+<aside>
+  <div class="section-title">Игроки</div>
+  <div id="player-list"><p class="no-players">Никто не подключился</p></div>
+
+  <div class="qr-section">
+    <div class="section-title">Ссылка для игроков</div>
+    <img class="qr-img" id="qr-img" alt="QR">
+    <div class="qr-url" id="qr-url"></div>
+  </div>
+</aside>
+
+<main>
+  <div class="stage-idle" id="stage-idle">
+    <div class="big-icon">🔔</div>
+    <p>Ждём первого нажатия...</p>
+  </div>
+
+  <div class="buzz-display" id="buzz-display">
+    <div class="buzz-label">Нажал баззер</div>
+    <div class="ripple-wrapper" id="ripple-wrapper">
+      <div class="buzz-circle">🔔</div>
+    </div>
+    <div class="buzz-who" id="buzz-who"></div>
+    <div class="audio-status" id="audio-status"></div>
+  </div>
+</main>
+
+<div class="qr-modal" id="qr-modal">
+  <div class="qr-modal-inner">
+    <img id="qr-modal-img" alt="QR">
+    <div class="qr-modal-url" id="qr-modal-url"></div>
+  </div>
+</div>
+
+<div class="history" id="history"></div>
+
+<script>
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}`);
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // QR code — use real network IP if opened via localhost
+  async function initQR() {
+    let host = location.host;
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      const { ips } = await fetch('/ips').then(r => r.json());
+      if (ips.length > 0) host = `${ips[0]}:${location.port || 3000}`;
+    }
+    const playerUrl = `${location.protocol}//${host}`;
+    const qrSrc = `/qr?url=${encodeURIComponent(playerUrl)}`;
+    document.getElementById('qr-img').src = qrSrc;
+    document.getElementById('qr-url').textContent = playerUrl;
+    document.getElementById('qr-modal-img').src = qrSrc;
+    document.getElementById('qr-modal-url').textContent = playerUrl;
+  }
+  initQR();
+
+  document.getElementById('qr-img').addEventListener('click', () => {
+    document.getElementById('qr-modal').classList.add('open');
+  });
+  document.getElementById('qr-modal').addEventListener('click', () => {
+    document.getElementById('qr-modal').classList.remove('open');
+  });
+
+  // WebSocket
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'admin' }));
+    document.getElementById('conn-dot').classList.add('online');
+    document.getElementById('conn-label').textContent = 'Подключён';
+  };
+  ws.onclose = () => {
+    document.getElementById('conn-dot').classList.remove('online');
+    document.getElementById('conn-label').textContent = 'Соединение потеряно';
+  };
+
+  ws.onmessage = async (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'players') renderPlayers(msg.list);
+    if (msg.type === 'play')    { showBuzz(msg.name, msg.id); await playAudio(msg.id); }
+    if (msg.type === 'state')   applyState(msg);
+  };
+
+  // ── Exclusive mode toggle ──
+  document.getElementById('exclusive-toggle').addEventListener('click', () => {
+    ws.send(JSON.stringify({ type: 'toggle_exclusive' }));
+  });
+
+  function applyState({ exclusiveMode }) {
+    document.getElementById('toggle-track').classList.toggle('on', exclusiveMode);
+    document.getElementById('toggle-label').textContent = exclusiveMode ? 'Первый выигрывает' : 'Все играют';
+  }
+
+  // ── Player list ──
+  function renderPlayers(list) {
+    const container = document.getElementById('player-list');
+    document.getElementById('player-count').textContent =
+      list.length ? `${list.length} / 6` : '';
+
+    if (list.length === 0) {
+      container.innerHTML = '<p class="no-players">Никто не подключился</p>';
+      return;
+    }
+    container.innerHTML = list.map(p => `
+      <div class="player-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}" ${p.hasAudio ? `data-id="${p.id}"` : ''}>
+        <div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>
+        <div class="player-info">
+          <div class="player-name">${esc(p.name)}</div>
+          <div class="player-status">${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
+          ${p.hasAudio ? '<div class="play-hint">нажми чтобы прослушать</div>' : ''}
+        </div>
+        <div class="score-wrap">
+          <button class="score-btn minus" data-id="${p.id}" data-delta="-1">−</button>
+          <span class="score-val">${p.score}</span>
+          <button class="score-btn plus"  data-id="${p.id}" data-delta="1">+</button>
+        </div>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.player-card.has-audio').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.score-btn')) return; // не перехватываем клик по кнопкам счёта
+        previewPlayerAudio(card.dataset.id, card);
+      });
+    });
+
+    container.querySelectorAll('.score-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ws.send(JSON.stringify({ type: 'score_update', id: btn.dataset.id, delta: Number(btn.dataset.delta) }));
+      });
+    });
+  }
+
+  // ── Buzz display ──
+  let hideTimer;
+
+  function showBuzz(name, id) {
+    document.getElementById('stage-idle').style.display = 'none';
+    document.getElementById('buzz-display').classList.add('active');
+    document.getElementById('buzz-who').textContent = name;
+    document.getElementById('audio-status').textContent = 'Воспроизведение...';
+
+    // Ripple
+    const wrapper = document.getElementById('ripple-wrapper');
+    [0, 0.3].forEach(delay => {
+      const r = document.createElement('div');
+      r.className = 'ripple';
+      r.style.animationDelay = delay + 's';
+      wrapper.appendChild(r);
+      setTimeout(() => r.remove(), 1600);
+    });
+
+    // Flash card
+    const card = document.getElementById(`card-${id}`);
+    if (card) {
+      card.classList.add('buzzing');
+      setTimeout(() => card.classList.remove('buzzing'), 1500);
+    }
+
+    addHistory(name);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => { document.getElementById('audio-status').textContent = ''; }, 6000);
+  }
+
+  // ── Audio playback ──
+  async function playAudio(id) {
+    const statusEl = document.getElementById('audio-status');
+    try {
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const res = await fetch(`/audio/${id}`);
+      if (!res.ok) { statusEl.textContent = 'Аудио не найдено'; return; }
+      const buf     = await res.arrayBuffer();
+      const decoded = await audioCtx.decodeAudioData(buf);
+      const source  = audioCtx.createBufferSource();
+      source.buffer = decoded;
+      source.connect(audioCtx.destination);
+      source.start(0);
+
+      // Снимаем блокировку когда звук кончился.
+      // onended иногда не срабатывает — fallback по таймеру.
+      let unlocked = false;
+      const unlock = () => {
+        if (unlocked) return;
+        unlocked = true;
+        statusEl.textContent = '';
+        ws.send(JSON.stringify({ type: 'reset_buzz' }));
+      };
+      source.onended = unlock;
+      setTimeout(unlock, decoded.duration * 1000 + 300);
+    } catch (err) {
+      console.error('Audio error:', err);
+      statusEl.textContent = 'Ошибка воспроизведения';
+      ws.send(JSON.stringify({ type: 'reset_buzz' }));
+    }
+  }
+
+  // ── Admin preview (click on card) ──
+  let previewSource = null;
+
+  async function previewPlayerAudio(id, card) {
+    try {
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      if (previewSource) { try { previewSource.stop(); } catch {} }
+
+      const res = await fetch(`/audio/${id}`);
+      if (!res.ok) return;
+      const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
+
+      previewSource = audioCtx.createBufferSource();
+      previewSource.buffer = decoded;
+      previewSource.connect(audioCtx.destination);
+      previewSource.start(0);
+
+      card.classList.add('playing');
+      previewSource.onended = () => card.classList.remove('playing');
+      setTimeout(() => card.classList.remove('playing'), decoded.duration * 1000 + 300);
+    } catch (err) {
+      console.error('Preview error:', err);
+    }
+  }
+
+  // ── History ──
+  const historyItems = [];
+  function addHistory(name) {
+    const container = document.getElementById('history');
+    const now  = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.textContent = `${now} — ${esc(name)}`;
+    container.appendChild(item);
+    historyItems.push(item);
+    if (historyItems.length > 5) historyItems.shift().remove();
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Счёт</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 48px;
+    }
+
+    .board {
+      width: 100%;
+      max-width: 700px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 20px 32px;
+      background: #1a1a30;
+      border: 1px solid #2a2a40;
+      border-radius: 18px;
+      transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), border-color 0.3s;
+      animation: appear 0.4s ease both;
+    }
+    .row.top { border-color: #f9ca24; background: #1f1d2e; }
+
+    @keyframes appear {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .rank {
+      font-size: 1.4rem;
+      font-weight: 800;
+      width: 36px;
+      text-align: center;
+      color: #444;
+      flex-shrink: 0;
+    }
+    .row.top .rank { color: #f9ca24; }
+
+    .avatar {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: #6c63ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .name {
+      flex: 1;
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .score {
+      font-size: 2.4rem;
+      font-weight: 900;
+      letter-spacing: -1px;
+      min-width: 60px;
+      text-align: right;
+      color: #a29bfe;
+      transition: color 0.2s;
+    }
+    .row.top .score { color: #f9ca24; }
+
+    .empty {
+      color: #333;
+      font-size: 1.1rem;
+      text-align: center;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Счёт</h1>
+<div class="board" id="board"></div>
+
+<script>
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}`);
+
+  ws.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'players') render(msg.list);
+  };
+
+  function render(list) {
+    const board = document.getElementById('board');
+
+    const sorted = [...list].sort((a, b) => b.score - a.score);
+
+    if (sorted.length === 0) {
+      board.innerHTML = '<p class="empty">Ждём игроков...</p>';
+      return;
+    }
+
+    board.innerHTML = sorted.map((p, i) => `
+      <div class="row ${i === 0 && p.score > 0 ? 'top' : ''}">
+        <div class="rank">${i + 1}</div>
+        <div class="avatar">${esc(p.name[0].toUpperCase())}</div>
+        <div class="name">${esc(p.name)}</div>
+        <div class="score">${p.score}</div>
+      </div>
+    `).join('');
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
