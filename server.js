@@ -10,7 +10,8 @@ const { networkInterfaces } = require('os');
 const MAX_PLAYERS = 6;
 
 const app = express();
-app.use(express.static('public'));
+const PUBLIC_DIR = process.env.PUBLIC_DIR || path.join(__dirname, 'public');
+app.use(express.static(PUBLIC_DIR));
 
 // Local network IPs (for admin QR when opened via localhost)
 app.get('/ips', (req, res) => {
@@ -39,7 +40,7 @@ app.get('/qr', async (req, res) => {
 
 // List soundboard files from public/sounds/
 app.get('/sounds', (req, res) => {
-  const dir = path.join(__dirname, 'public', 'sounds');
+  const dir = path.join(PUBLIC_DIR, 'sounds');
   try {
     const files = fs.readdirSync(dir)
       .filter(f => /\.(mp3|wav|ogg|m4a|aac)$/i.test(f))
@@ -58,12 +59,17 @@ app.get('/audio/:id', (req, res) => {
   res.send(player.audio);
 });
 
+const CERTS_DIR = process.env.CERTS_DIR || path.join(__dirname, 'certs');
 const certsExist =
-  fs.existsSync('certs/key.pem') && fs.existsSync('certs/cert.pem');
+  fs.existsSync(path.join(CERTS_DIR, 'key.pem')) &&
+  fs.existsSync(path.join(CERTS_DIR, 'cert.pem'));
 
 const server = certsExist
   ? https.createServer(
-      { key: fs.readFileSync('certs/key.pem'), cert: fs.readFileSync('certs/cert.pem') },
+      {
+        key:  fs.readFileSync(path.join(CERTS_DIR, 'key.pem')),
+        cert: fs.readFileSync(path.join(CERTS_DIR, 'cert.pem')),
+      },
       app
     )
   : http.createServer(app);
@@ -77,6 +83,12 @@ let exclusiveMode = true; // только первый buzz проигрывае
 let buzzLocked = false;   // кто-то уже нажал в этом раунде
 
 wss.on('connection', (ws) => {
+  // Send current player list immediately so scoreboard/new clients get state right away
+  const list = [...players.values()].map(p => ({
+    id: p.id, name: p.name, hasAudio: !!p.audio, score: p.score || 0,
+  }));
+  ws.send(JSON.stringify({ type: 'players', list }));
+
   ws.on('message', (data, isBinary) => {
     // Binary — аудиоданные от игрока
     if (isBinary) {
@@ -206,6 +218,8 @@ server.listen(PORT, '0.0.0.0', () => {
 
   console.log('\nАдмин (открыть на компе):');
   console.log(`  ${proto}://localhost:${PORT}/admin.html`);
+  console.log('\nТабло счёта (вывести на экран):');
+  console.log(`  ${proto}://localhost:${PORT}/scoreboard.html`);
   console.log('\nСаундборд (открыть на телефоне ведущего):');
   for (const ip of localIps) {
     console.log(`  ${proto}://${ip}:${PORT}/soundboard.html`);

@@ -1,13 +1,34 @@
 {
   "name": "game-buzzer",
   "version": "1.0.0",
-  "main": "server.js",
+  "main": "launcher.js",
+  "bin": "launcher.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node launcher.js",
+    "build": "bash build.sh"
   },
   "dependencies": {
     "express": "^4.18.2",
     "qrcode": "^1.5.3",
     "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^5.11.5"
+  },
+  "pkg": {
+    "scripts": [
+      "server.js",
+      "restart.js"
+    ],
+    "assets": [
+      "public/**/*",
+      "bin/mkcert-arm64",
+      "bin/mkcert-amd64"
+    ],
+    "targets": [
+      "node18-macos-arm64",
+      "node18-macos-x64"
+    ],
+    "outputPath": "dist"
   }
 }

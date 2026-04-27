@@ -13,7 +13,7 @@
       color: #fff;
       min-height: 100vh;
       display: grid;
-      grid-template-columns: 300px 1fr;
+      grid-template-columns: 480px 1fr;
       grid-template-rows: auto 1fr;
     }
 
@@ -70,7 +70,7 @@
     .toggle-track.on .toggle-thumb { transform: translateX(18px); }
     .toggle-label { font-size: 0.8rem; color: #888; white-space: nowrap; }
 
-    /* Audio unlock */
+    /* Header buttons */
     .audio-unlock-btn {
       margin-left: 16px;
       background: #ff4757;
@@ -88,15 +88,33 @@
     .audio-unlock-btn:hover { background: #e84057; }
     .audio-unlock-btn.hidden { display: none; }
 
+    .header-btn {
+      background: #2a2a50;
+      color: #aaa;
+      border: 1px solid #3a3a60;
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.2s, color 0.2s;
+      flex-shrink: 0;
+    }
+    .header-btn:hover { background: #3a3a70; color: #fff; }
+
     /* ── Sidebar ── */
     aside {
       background: #13132a;
       border-right: 1px solid #222;
-      padding: 18px;
+      padding: 14px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 0;
     }
 
     .section-title {
@@ -104,85 +122,95 @@
       text-transform: uppercase;
       letter-spacing: 1px;
       color: #555;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
-    /* Player cards */
+    /* ── Player cards ── */
     .player-card {
       background: #1a1a30;
       border: 1px solid #2a2a40;
-      border-radius: 10px;
-      padding: 12px 14px;
+      border-radius: 12px;
       margin-bottom: 8px;
       display: flex;
-      align-items: center;
-      gap: 10px;
-      transition: border-color 0.3s, background 0.3s;
+      flex-direction: row;
+      align-items: stretch;
+      overflow: hidden;
+      transition: border-color 0.3s;
     }
     .player-card.buzzing {
       border-color: #ff4757;
-      background: #2a1f1f;
       animation: card-flash 0.5s;
     }
     @keyframes card-flash {
-      0%,100% { background: #2a1f1f; }
-      50% { background: #3d1f1f; }
+      0%,100% { background: #1a1a30; }
+      50% { background: #2e1a1a; }
     }
-    .player-avatar {
-      width: 36px; height: 36px;
-      border-radius: 50%;
-      background: #6c63ff;
+
+    .card-info {
+      flex: 1;
+      min-width: 0;
       display: flex;
       align-items: center;
-      justify-content: center;
+      gap: 10px;
+      padding: 10px 12px;
+      cursor: default;
+    }
+    .player-card.has-audio .card-info { cursor: pointer; }
+    .player-card.has-audio .card-info:hover { background: #1e1e38; }
+    .player-card.playing { border-color: #2ed573 !important; }
+    .player-card.playing .card-info { background: #1a2a1f; }
+
+    .player-avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: #6c63ff;
+      display: flex; align-items: center; justify-content: center;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       flex-shrink: 0;
     }
     .player-info { flex: 1; min-width: 0; }
-    .player-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .player-status { font-size: 0.72rem; color: #888; margin-top: 2px; }
-    .audio-icon { font-size: 1rem; }
+    .player-name { font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player-status { font-size: 0.68rem; color: #888; margin-top: 2px; }
+    .play-hint { font-size: 0.63rem; color: #555; margin-top: 1px; }
     .no-players { color: #555; font-size: 0.85rem; text-align: center; padding: 24px 0; }
-    .player-card.has-audio { cursor: pointer; }
-    .player-card.has-audio:hover { border-color: #6c63ff; background: #1e1e38; }
-    .player-card.playing { border-color: #2ed573 !important; background: #1a2a1f !important; }
-    .play-hint { font-size: 0.68rem; color: #555; margin-top: 2px; }
 
-    /* Score controls */
-    .score-wrap {
+    /* Score controls — right side of card */
+    .card-score {
       display: flex;
-      align-items: center;
-      gap: 6px;
+      align-items: stretch;
+      border-left: 1px solid #22223a;
       flex-shrink: 0;
     }
-    .score-val {
-      font-size: 1.1rem;
-      font-weight: 700;
-      min-width: 28px;
-      text-align: center;
-      color: #fff;
-    }
-    .score-btn {
-      width: 26px; height: 26px;
-      border-radius: 50%;
+    .sc-btn {
+      width: 92px;
       border: none;
-      font-size: 1rem;
-      line-height: 1;
+      font-size: 1.35rem;
+      font-weight: 700;
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      transition: transform 0.1s, opacity 0.15s;
+      transition: opacity 0.12s, filter 0.12s;
       -webkit-tap-highlight-color: transparent;
-      flex-shrink: 0;
     }
-    .score-btn:active { transform: scale(0.88); }
-    .score-btn.plus  { background: #2ed573; color: #0f0f1a; }
-    .score-btn.minus { background: #333; color: #aaa; }
+    .sc-btn:active { opacity: 0.6; }
+    .sc-minus { background: #1c1c36; color: #666; }
+    .sc-minus:hover { background: #242440; color: #aaa; }
+    .sc-plus  { background: #192a1f; color: #2ed573; border-left: 1px solid #22223a; }
+    .sc-plus:hover  { background: #1f3326; }
+    .sc-val {
+      width: 64px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #a29bfe;
+      background: #15152a;
+      user-select: none;
+    }
 
-    /* QR section */
+    /* ── QR section ── */
     .qr-section {
       margin-top: auto;
-      padding-top: 20px;
+      padding-top: 16px;
       border-top: 1px solid #222;
       display: flex;
       flex-direction: column;
@@ -202,8 +230,7 @@
       gap: 6px;
     }
     .qr-img {
-      width: 120px;
-      height: 120px;
+      width: 110px; height: 110px;
       border-radius: 10px;
       background: #fff;
       display: block;
@@ -212,13 +239,13 @@
     }
     .qr-img:hover { transform: scale(1.04); }
     .qr-url {
-      font-size: 0.65rem;
+      font-size: 0.62rem;
       color: #666;
       word-break: break-all;
       text-align: center;
     }
 
-    /* QR modal */
+    /* ── QR modal ── */
     .qr-modal {
       position: fixed;
       inset: 0;
@@ -233,10 +260,7 @@
       pointer-events: none;
       transition: background 0.25s ease;
     }
-    .qr-modal.open {
-      background: rgba(0,0,0,0.85);
-      pointer-events: all;
-    }
+    .qr-modal.open { background: rgba(0,0,0,0.85); pointer-events: all; }
     .qr-modal-inner {
       display: flex;
       flex-direction: column;
@@ -246,20 +270,111 @@
       opacity: 0;
       transition: transform 0.25s ease, opacity 0.25s ease;
     }
-    .qr-modal.open .qr-modal-inner {
-      transform: scale(1);
-      opacity: 1;
-    }
+    .qr-modal.open .qr-modal-inner { transform: scale(1); opacity: 1; }
     .qr-modal img {
-      width: min(80vw, 80vh);
-      height: min(80vw, 80vh);
+      width: min(80vw, 80vh); height: min(80vw, 80vh);
       border-radius: 20px;
       background: #fff;
     }
-    .qr-modal-url {
-      font-size: 1.1rem;
-      color: #aaa;
-      letter-spacing: 0.5px;
+    .qr-modal-url { font-size: 1.1rem; color: #aaa; letter-spacing: 0.5px; }
+
+    /* ── Volume modal ── */
+    .vol-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition: background 0.2s;
+    }
+    .vol-modal.open { background: rgba(0,0,0,0.75); pointer-events: all; }
+    .vol-modal-inner {
+      background: #14142a;
+      border: 1px solid #2a2a40;
+      border-radius: 18px;
+      padding: 24px;
+      width: 380px;
+      max-width: 92vw;
+      transform: scale(0.9);
+      opacity: 0;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+    .vol-modal.open .vol-modal-inner { transform: scale(1); opacity: 1; }
+    .vol-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+    .vol-modal-title { font-weight: 700; font-size: 1rem; }
+    .vol-modal-close {
+      background: none;
+      border: none;
+      color: #555;
+      font-size: 1.2rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .vol-modal-close:hover { color: #aaa; background: #222; }
+    .vol-section-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #555;
+      margin-bottom: 14px;
+    }
+    .vol-divider { border: none; border-top: 1px solid #222; margin: 18px 0; }
+    .vol-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .vol-row:last-child { margin-bottom: 0; }
+    .vol-row-label {
+      font-size: 0.85rem;
+      flex: 0 0 100px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #ccc;
+    }
+    .vol-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: #333;
+      outline: none;
+      cursor: pointer;
+    }
+    .vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #6c63ff;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .vol-slider::-webkit-slider-thumb:hover { transform: scale(1.25); }
+    .vol-slider::-moz-range-thumb {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #6c63ff;
+      border: none;
+      cursor: pointer;
+    }
+    .vol-pct {
+      font-size: 0.75rem;
+      color: #666;
+      min-width: 36px;
+      text-align: right;
     }
 
     /* ── Main ── */
@@ -333,8 +448,7 @@
     }
     .audio-status { font-size: 0.85rem; color: #666; }
 
-
-    /* History */
+    /* ── History ── */
     .history {
       position: fixed;
       bottom: 20px; right: 20px;
@@ -373,6 +487,8 @@
     <span class="toggle-label" id="toggle-label">Первый выигрывает</span>
   </div>
   <button class="audio-unlock-btn" id="audio-unlock-btn">🔇 Активировать звук</button>
+  <button class="header-btn" id="vol-btn">🔊 Громкость</button>
+  <a class="header-btn" href="/scoreboard.html" target="_blank">📊 Табло</a>
 </header>
 
 <aside>
@@ -383,12 +499,12 @@
     <div class="section-title">QR-коды</div>
     <div class="qr-pair">
       <div class="qr-item">
-        <div style="font-size:0.68rem;color:#555;margin-bottom:2px">Игроки</div>
+        <div style="font-size:0.65rem;color:#555;margin-bottom:2px">Игроки</div>
         <img class="qr-img" id="qr-img" alt="QR">
         <div class="qr-url" id="qr-url"></div>
       </div>
       <div class="qr-item">
-        <div style="font-size:0.68rem;color:#555;margin-bottom:2px">Саундборд</div>
+        <div style="font-size:0.65rem;color:#555;margin-bottom:2px">Саундборд</div>
         <img class="qr-img" id="qr-sb-img" alt="QR Саундборд">
         <div class="qr-url" id="qr-sb-url"></div>
       </div>
@@ -412,10 +528,22 @@
   </div>
 </main>
 
+<!-- QR modal -->
 <div class="qr-modal" id="qr-modal">
   <div class="qr-modal-inner">
     <img id="qr-modal-img" alt="QR">
     <div class="qr-modal-url" id="qr-modal-url"></div>
+  </div>
+</div>
+
+<!-- Volume modal -->
+<div class="vol-modal" id="vol-modal">
+  <div class="vol-modal-inner">
+    <div class="vol-modal-header">
+      <span class="vol-modal-title">🔊 Громкость</span>
+      <button class="vol-modal-close" id="vol-modal-close">✕</button>
+    </div>
+    <div id="vol-modal-body"></div>
   </div>
 </div>
 
@@ -426,17 +554,19 @@
   const ws = new WebSocket(`${proto}://${location.host}`);
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
+  const playerVolumes = {}; // id → gain, default 1
+  let masterVolume = 1;
+  let lastPlayerList = [];
+
+  // ── Audio unlock ──
   const audioUnlockBtn = document.getElementById('audio-unlock-btn');
-  audioUnlockBtn.addEventListener('click', async () => {
-    await audioCtx.resume();
-  });
+  audioUnlockBtn.addEventListener('click', async () => { await audioCtx.resume(); });
   audioCtx.addEventListener('statechange', () => {
     audioUnlockBtn.classList.toggle('hidden', audioCtx.state === 'running');
   });
-  // Hide immediately if already running (unlikely but defensive)
   if (audioCtx.state === 'running') audioUnlockBtn.classList.add('hidden');
 
-  // QR code — use real network IP if opened via localhost
+  // ── QR ──
   async function initQR() {
     let host = location.host;
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
@@ -444,15 +574,10 @@
       if (ips.length > 0) host = `${ips[0]}:${location.port || 3000}`;
     }
     const base = `${location.protocol}//${host}`;
-
-    const playerUrl = base;
-    const playerQrSrc = `/qr?url=${encodeURIComponent(playerUrl)}`;
-    document.getElementById('qr-img').src = playerQrSrc;
-    document.getElementById('qr-url').textContent = playerUrl;
-
+    document.getElementById('qr-img').src = `/qr?url=${encodeURIComponent(base)}`;
+    document.getElementById('qr-url').textContent = base;
     const sbUrl = `${base}/soundboard.html`;
-    const sbQrSrc = `/qr?url=${encodeURIComponent(sbUrl)}`;
-    document.getElementById('qr-sb-img').src = sbQrSrc;
+    document.getElementById('qr-sb-img').src = `/qr?url=${encodeURIComponent(sbUrl)}`;
     document.getElementById('qr-sb-url').textContent = sbUrl;
   }
   initQR();
@@ -462,24 +587,76 @@
     document.getElementById('qr-modal-url').textContent = urlText;
     document.getElementById('qr-modal').classList.add('open');
   }
+  document.getElementById('qr-img').addEventListener('click', () =>
+    openQRModal(document.getElementById('qr-img').src, document.getElementById('qr-url').textContent));
+  document.getElementById('qr-sb-img').addEventListener('click', () =>
+    openQRModal(document.getElementById('qr-sb-img').src, document.getElementById('qr-sb-url').textContent));
+  document.getElementById('qr-modal').addEventListener('click', () =>
+    document.getElementById('qr-modal').classList.remove('open'));
 
-  document.getElementById('qr-img').addEventListener('click', () => {
-    openQRModal(
-      document.getElementById('qr-img').src,
-      document.getElementById('qr-url').textContent
-    );
-  });
-  document.getElementById('qr-sb-img').addEventListener('click', () => {
-    openQRModal(
-      document.getElementById('qr-sb-img').src,
-      document.getElementById('qr-sb-url').textContent
-    );
-  });
-  document.getElementById('qr-modal').addEventListener('click', () => {
-    document.getElementById('qr-modal').classList.remove('open');
+  // ── Volume modal ──
+  document.getElementById('vol-btn').addEventListener('click', openVolModal);
+  document.getElementById('vol-modal-close').addEventListener('click', () =>
+    document.getElementById('vol-modal').classList.remove('open'));
+  document.getElementById('vol-modal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('vol-modal'))
+      document.getElementById('vol-modal').classList.remove('open');
   });
 
-  // WebSocket
+  function openVolModal() {
+    renderVolModal();
+    document.getElementById('vol-modal').classList.add('open');
+  }
+
+  function renderVolModal() {
+    const body = document.getElementById('vol-modal-body');
+    const playersWithAudio = lastPlayerList.filter(p => p.hasAudio);
+
+    let html = `<div class="vol-section-label">Мастер-громкость (звуки саундборда)</div>
+      <div class="vol-row">
+        <span class="vol-row-label">Все звуки</span>
+        <input class="vol-slider" id="master-vol-slider" type="range" min="0" max="2" step="0.05"
+          value="${masterVolume}">
+        <span class="vol-pct" id="master-vol-pct">${Math.round(masterVolume * 100)}%</span>
+      </div>`;
+
+    if (playersWithAudio.length > 0) {
+      html += `<hr class="vol-divider">
+        <div class="vol-section-label">Громкость игроков</div>`;
+      for (const p of playersWithAudio) {
+        const vol = playerVolumes[p.id] ?? 1;
+        html += `<div class="vol-row">
+          <span class="vol-row-label">${esc(p.name)}</span>
+          <input class="vol-slider player-vol-slider" type="range" min="0.2" max="4" step="0.1"
+            value="${vol}" data-id="${p.id}">
+          <span class="vol-pct" id="pvol-pct-${p.id}">${Math.round(vol * 100)}%</span>
+        </div>`;
+      }
+    } else {
+      html += `<hr class="vol-divider">
+        <div style="color:#555;font-size:0.82rem;text-align:center;padding:12px 0">
+          Игроки ещё не записали звуки
+        </div>`;
+    }
+
+    body.innerHTML = html;
+
+    document.getElementById('master-vol-slider').addEventListener('input', function() {
+      masterVolume = parseFloat(this.value);
+      document.getElementById('master-vol-pct').textContent = Math.round(masterVolume * 100) + '%';
+    });
+
+    body.querySelectorAll('.player-vol-slider').forEach(slider => {
+      slider.addEventListener('input', function() {
+        const id = this.dataset.id;
+        playerVolumes[id] = parseFloat(this.value);
+        const pct = document.getElementById(`pvol-pct-${id}`);
+        if (pct) pct.textContent = Math.round(this.value * 100) + '%';
+      });
+    });
+  }
+
+  // ── WebSocket ──
   ws.onopen = () => {
     ws.send(JSON.stringify({ type: 'admin' }));
     document.getElementById('conn-dot').classList.add('online');
@@ -489,7 +666,6 @@
     document.getElementById('conn-dot').classList.remove('online');
     document.getElementById('conn-label').textContent = 'Соединение потеряно';
   };
-
   ws.onmessage = async (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
@@ -503,7 +679,6 @@
   document.getElementById('exclusive-toggle').addEventListener('click', () => {
     ws.send(JSON.stringify({ type: 'toggle_exclusive' }));
   });
-
   function applyState({ exclusiveMode }) {
     document.getElementById('toggle-track').classList.toggle('on', exclusiveMode);
     document.getElementById('toggle-label').textContent = exclusiveMode ? 'Первый выигрывает' : 'Все играют';
@@ -511,40 +686,39 @@
 
   // ── Player list ──
   function renderPlayers(list) {
+    lastPlayerList = list;
     const container = document.getElementById('player-list');
-    document.getElementById('player-count').textContent =
-      list.length ? `${list.length} / 6` : '';
+    document.getElementById('player-count').textContent = list.length ? `${list.length} / 6` : '';
 
     if (list.length === 0) {
       container.innerHTML = '<p class="no-players">Никто не подключился</p>';
       return;
     }
+
     container.innerHTML = list.map(p => `
-      <div class="player-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}" ${p.hasAudio ? `data-id="${p.id}"` : ''}>
-        <div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>
-        <div class="player-info">
-          <div class="player-name">${esc(p.name)}</div>
-          <div class="player-status">${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
-          ${p.hasAudio ? '<div class="play-hint">нажми чтобы прослушать</div>' : ''}
+      <div class="player-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}">
+        <div class="card-info"${p.hasAudio ? ` data-id="${p.id}"` : ''}>
+          <div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>
+          <div class="player-info">
+            <div class="player-name">${esc(p.name)}</div>
+            <div class="player-status">${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
+            ${p.hasAudio ? '<div class="play-hint">нажми чтобы прослушать</div>' : ''}
+          </div>
         </div>
-        <div class="score-wrap">
-          <button class="score-btn minus" data-id="${p.id}" data-delta="-1">−</button>
-          <span class="score-val">${p.score}</span>
-          <button class="score-btn plus"  data-id="${p.id}" data-delta="1">+</button>
+        <div class="card-score">
+          <button class="sc-btn sc-minus" data-id="${p.id}" data-delta="-1">−</button>
+          <span class="sc-val">${p.score}</span>
+          <button class="sc-btn sc-plus"  data-id="${p.id}" data-delta="1">+</button>
         </div>
       </div>
     `).join('');
 
-    container.querySelectorAll('.player-card.has-audio').forEach(card => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.score-btn')) return; // не перехватываем клик по кнопкам счёта
-        previewPlayerAudio(card.dataset.id, card);
-      });
+    container.querySelectorAll('.card-info[data-id]').forEach(info => {
+      info.addEventListener('click', () => previewPlayerAudio(info.dataset.id, info.closest('.player-card')));
     });
 
-    container.querySelectorAll('.score-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
+    container.querySelectorAll('.sc-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
         ws.send(JSON.stringify({ type: 'score_update', id: btn.dataset.id, delta: Number(btn.dataset.delta) }));
       });
     });
@@ -552,14 +726,12 @@
 
   // ── Buzz display ──
   let hideTimer;
-
   function showBuzz(name, id) {
     document.getElementById('stage-idle').style.display = 'none';
     document.getElementById('buzz-display').classList.add('active');
     document.getElementById('buzz-who').textContent = name;
     document.getElementById('audio-status').textContent = 'Воспроизведение...';
 
-    // Ripple
     const wrapper = document.getElementById('ripple-wrapper');
     [0, 0.3].forEach(delay => {
       const r = document.createElement('div');
@@ -569,7 +741,6 @@
       setTimeout(() => r.remove(), 1600);
     });
 
-    // Flash card
     const card = document.getElementById(`card-${id}`);
     if (card) {
       card.classList.add('buzzing');
@@ -588,15 +759,15 @@
       if (audioCtx.state === 'suspended') await audioCtx.resume();
       const res = await fetch(`/audio/${id}`);
       if (!res.ok) { statusEl.textContent = 'Аудио не найдено'; return; }
-      const buf     = await res.arrayBuffer();
-      const decoded = await audioCtx.decodeAudioData(buf);
-      const source  = audioCtx.createBufferSource();
+      const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
+      const source = audioCtx.createBufferSource();
       source.buffer = decoded;
-      source.connect(audioCtx.destination);
+      const gain = audioCtx.createGain();
+      gain.gain.value = playerVolumes[id] ?? 1;
+      source.connect(gain);
+      gain.connect(audioCtx.destination);
       source.start(0);
 
-      // Снимаем блокировку когда звук кончился.
-      // onended иногда не срабатывает — fallback по таймеру.
       let unlocked = false;
       const unlock = () => {
         if (unlocked) return;
@@ -613,7 +784,7 @@
     }
   }
 
-  // ── Soundboard playback (triggered from soundboard.html via server relay) ──
+  // ── Soundboard playback ──
   async function playSoundboardSound(file) {
     try {
       if (audioCtx.state === 'suspended') await audioCtx.resume();
@@ -622,16 +793,18 @@
       const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
       const source = audioCtx.createBufferSource();
       source.buffer = decoded;
-      source.connect(audioCtx.destination);
+      const gain = audioCtx.createGain();
+      gain.gain.value = masterVolume;
+      source.connect(gain);
+      gain.connect(audioCtx.destination);
       source.start(0);
     } catch (err) {
       console.error('Soundboard error:', err);
     }
   }
 
-  // ── Admin preview (click on card) ──
+  // ── Admin preview ──
   let previewSource = null;
-
   async function previewPlayerAudio(id, card) {
     try {
       if (audioCtx.state === 'suspended') await audioCtx.resume();
@@ -640,10 +813,12 @@
       const res = await fetch(`/audio/${id}`);
       if (!res.ok) return;
       const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
-
       previewSource = audioCtx.createBufferSource();
       previewSource.buffer = decoded;
-      previewSource.connect(audioCtx.destination);
+      const gain = audioCtx.createGain();
+      gain.gain.value = playerVolumes[id] ?? 1;
+      previewSource.connect(gain);
+      gain.connect(audioCtx.destination);
       previewSource.start(0);
 
       card.classList.add('playing');
@@ -658,7 +833,7 @@
   const historyItems = [];
   function addHistory(name) {
     const container = document.getElementById('history');
-    const now  = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const now = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const item = document.createElement('div');
     item.className = 'history-item';
     item.textContent = `${now} — ${esc(name)}`;
