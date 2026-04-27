@@ -70,6 +70,24 @@
     .toggle-track.on .toggle-thumb { transform: translateX(18px); }
     .toggle-label { font-size: 0.8rem; color: #888; white-space: nowrap; }
 
+    /* Audio unlock */
+    .audio-unlock-btn {
+      margin-left: 16px;
+      background: #ff4757;
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      animation: blink 1.5s infinite;
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .audio-unlock-btn:hover { background: #e84057; }
+    .audio-unlock-btn.hidden { display: none; }
+
     /* ── Sidebar ── */
     aside {
       background: #13132a;
@@ -171,10 +189,22 @@
       align-items: center;
       gap: 10px;
     }
+    .qr-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+    .qr-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
     .qr-img {
-      width: 180px;
-      height: 180px;
-      border-radius: 12px;
+      width: 120px;
+      height: 120px;
+      border-radius: 10px;
       background: #fff;
       display: block;
       cursor: zoom-in;
@@ -182,7 +212,7 @@
     }
     .qr-img:hover { transform: scale(1.04); }
     .qr-url {
-      font-size: 0.72rem;
+      font-size: 0.65rem;
       color: #666;
       word-break: break-all;
       text-align: center;
@@ -342,6 +372,7 @@
     </div>
     <span class="toggle-label" id="toggle-label">Первый выигрывает</span>
   </div>
+  <button class="audio-unlock-btn" id="audio-unlock-btn">🔇 Активировать звук</button>
 </header>
 
 <aside>
@@ -349,9 +380,19 @@
   <div id="player-list"><p class="no-players">Никто не подключился</p></div>
 
   <div class="qr-section">
-    <div class="section-title">Ссылка для игроков</div>
-    <img class="qr-img" id="qr-img" alt="QR">
-    <div class="qr-url" id="qr-url"></div>
+    <div class="section-title">QR-коды</div>
+    <div class="qr-pair">
+      <div class="qr-item">
+        <div style="font-size:0.68rem;color:#555;margin-bottom:2px">Игроки</div>
+        <img class="qr-img" id="qr-img" alt="QR">
+        <div class="qr-url" id="qr-url"></div>
+      </div>
+      <div class="qr-item">
+        <div style="font-size:0.68rem;color:#555;margin-bottom:2px">Саундборд</div>
+        <img class="qr-img" id="qr-sb-img" alt="QR Саундборд">
+        <div class="qr-url" id="qr-sb-url"></div>
+      </div>
+    </div>
   </div>
 </aside>
 
@@ -385,6 +426,16 @@
   const ws = new WebSocket(`${proto}://${location.host}`);
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
+  const audioUnlockBtn = document.getElementById('audio-unlock-btn');
+  audioUnlockBtn.addEventListener('click', async () => {
+    await audioCtx.resume();
+  });
+  audioCtx.addEventListener('statechange', () => {
+    audioUnlockBtn.classList.toggle('hidden', audioCtx.state === 'running');
+  });
+  // Hide immediately if already running (unlikely but defensive)
+  if (audioCtx.state === 'running') audioUnlockBtn.classList.add('hidden');
+
   // QR code — use real network IP if opened via localhost
   async function initQR() {
     let host = location.host;
@@ -392,17 +443,37 @@
       const { ips } = await fetch('/ips').then(r => r.json());
       if (ips.length > 0) host = `${ips[0]}:${location.port || 3000}`;
     }
-    const playerUrl = `${location.protocol}//${host}`;
-    const qrSrc = `/qr?url=${encodeURIComponent(playerUrl)}`;
-    document.getElementById('qr-img').src = qrSrc;
+    const base = `${location.protocol}//${host}`;
+
+    const playerUrl = base;
+    const playerQrSrc = `/qr?url=${encodeURIComponent(playerUrl)}`;
+    document.getElementById('qr-img').src = playerQrSrc;
     document.getElementById('qr-url').textContent = playerUrl;
-    document.getElementById('qr-modal-img').src = qrSrc;
-    document.getElementById('qr-modal-url').textContent = playerUrl;
+
+    const sbUrl = `${base}/soundboard.html`;
+    const sbQrSrc = `/qr?url=${encodeURIComponent(sbUrl)}`;
+    document.getElementById('qr-sb-img').src = sbQrSrc;
+    document.getElementById('qr-sb-url').textContent = sbUrl;
   }
   initQR();
 
-  document.getElementById('qr-img').addEventListener('click', () => {
+  function openQRModal(imgSrc, urlText) {
+    document.getElementById('qr-modal-img').src = imgSrc;
+    document.getElementById('qr-modal-url').textContent = urlText;
     document.getElementById('qr-modal').classList.add('open');
+  }
+
+  document.getElementById('qr-img').addEventListener('click', () => {
+    openQRModal(
+      document.getElementById('qr-img').src,
+      document.getElementById('qr-url').textContent
+    );
+  });
+  document.getElementById('qr-sb-img').addEventListener('click', () => {
+    openQRModal(
+      document.getElementById('qr-sb-img').src,
+      document.getElementById('qr-sb-url').textContent
+    );
   });
   document.getElementById('qr-modal').addEventListener('click', () => {
     document.getElementById('qr-modal').classList.remove('open');
@@ -422,9 +493,10 @@
   ws.onmessage = async (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
-    if (msg.type === 'players') renderPlayers(msg.list);
-    if (msg.type === 'play')    { showBuzz(msg.name, msg.id); await playAudio(msg.id); }
-    if (msg.type === 'state')   applyState(msg);
+    if (msg.type === 'players')    renderPlayers(msg.list);
+    if (msg.type === 'play')       { showBuzz(msg.name, msg.id); await playAudio(msg.id); }
+    if (msg.type === 'state')      applyState(msg);
+    if (msg.type === 'play_sound') playSoundboardSound(msg.file);
   };
 
   // ── Exclusive mode toggle ──
@@ -538,6 +610,22 @@
       console.error('Audio error:', err);
       statusEl.textContent = 'Ошибка воспроизведения';
       ws.send(JSON.stringify({ type: 'reset_buzz' }));
+    }
+  }
+
+  // ── Soundboard playback (triggered from soundboard.html via server relay) ──
+  async function playSoundboardSound(file) {
+    try {
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const res = await fetch(`/sounds/${encodeURIComponent(file)}`);
+      if (!res.ok) return;
+      const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
+      const source = audioCtx.createBufferSource();
+      source.buffer = decoded;
+      source.connect(audioCtx.destination);
+      source.start(0);
+    } catch (err) {
+      console.error('Soundboard error:', err);
     }
   }
 

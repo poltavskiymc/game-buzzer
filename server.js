@@ -3,6 +3,7 @@ const { WebSocketServer } = require('ws');
 const https = require('https');
 const http = require('http');
 const fs = require('fs');
+const path = require('path');
 const QRCode = require('qrcode');
 const { networkInterfaces } = require('os');
 
@@ -33,6 +34,19 @@ app.get('/qr', async (req, res) => {
     res.send(png);
   } catch {
     res.sendStatus(500);
+  }
+});
+
+// List soundboard files from public/sounds/
+app.get('/sounds', (req, res) => {
+  const dir = path.join(__dirname, 'public', 'sounds');
+  try {
+    const files = fs.readdirSync(dir)
+      .filter(f => /\.(mp3|wav|ogg|m4a|aac)$/i.test(f))
+      .sort();
+    res.json({ files });
+  } catch {
+    res.json({ files: [] });
   }
 });
 
@@ -116,6 +130,15 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      case 'play_sound': {
+        // Soundboard pad pressed — forward to admin to play through computer speakers
+        if (!msg.file || typeof msg.file !== 'string' || /[/\\]/.test(msg.file)) break;
+        if (adminWs?.readyState === 1) {
+          adminWs.send(JSON.stringify({ type: 'play_sound', file: msg.file }));
+        }
+        break;
+      }
+
       case 'buzz': {
         const player = players.get(ws);
         if (!player?.audio) {
@@ -173,16 +196,23 @@ server.listen(PORT, '0.0.0.0', () => {
   const proto = certsExist ? 'https' : 'http';
   console.log('\n=== Game Buzzer ===');
   console.log(`Режим: ${certsExist ? 'HTTPS (микрофон работает)' : 'HTTP (микрофон на телефонах может не работать — см. README)'}`);
-  console.log('\nАдмин (открыть на компе):');
-  console.log(`  ${proto}://localhost:${PORT}/admin.html`);
-  console.log('\nИгроки (открыть на телефоне):');
   const nets = networkInterfaces();
+  const localIps = [];
   for (const addrs of Object.values(nets)) {
     for (const addr of addrs) {
-      if (addr.family === 'IPv4' && !addr.internal) {
-        console.log(`  ${proto}://${addr.address}:${PORT}`);
-      }
+      if (addr.family === 'IPv4' && !addr.internal) localIps.push(addr.address);
     }
+  }
+
+  console.log('\nАдмин (открыть на компе):');
+  console.log(`  ${proto}://localhost:${PORT}/admin.html`);
+  console.log('\nСаундборд (открыть на телефоне ведущего):');
+  for (const ip of localIps) {
+    console.log(`  ${proto}://${ip}:${PORT}/soundboard.html`);
+  }
+  console.log('\nИгроки (открыть на телефоне):');
+  for (const ip of localIps) {
+    console.log(`  ${proto}://${ip}:${PORT}`);
   }
   console.log('');
 });
