@@ -36,7 +36,7 @@
       transition: background 0.3s;
     }
     .conn-dot.online { background: #2ed573; }
-    .conn-label { font-size: 0.75rem; color: #666; flex: 1; }
+    .conn-label { font-size: 0.75rem; color: #666; }
 
     .pad-grid {
       flex: 1;
@@ -46,6 +46,7 @@
       gap: 10px;
       padding: 10px;
       min-height: 0;
+      position: relative;
     }
 
     .pad {
@@ -58,7 +59,7 @@
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
-      transition: transform 0.1s, filter 0.1s;
+      transition: transform 0.1s, filter 0.1s, border-radius 0s;
       padding: 10px;
       overflow: hidden;
       position: relative;
@@ -100,6 +101,43 @@
     }
     .pad.empty .pad-name { color: #353555; font-weight: 400; font-size: 0.72rem; }
 
+    /* Inner corners for the 4 pads adjacent to stop button */
+    .pad.inner-br { border-bottom-right-radius: 48px; }
+    .pad.inner-bl { border-bottom-left-radius: 48px; }
+    .pad.inner-tr { border-top-right-radius: 48px; }
+    .pad.inner-tl { border-top-left-radius: 48px; }
+
+    /* Central stop button — circle */
+    .stop-center-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 87px;
+      height: 87px;
+      border-radius: 50%;
+      background: #0f0f1a;
+      border: 2px solid #ff4757;
+      color: #ff4757;
+      font-size: 0.6rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 7px #0f0f1a;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: background 0.12s, box-shadow 0.12s;
+    }
+    .stop-center-btn:active {
+      background: #1c0a0a;
+      box-shadow: 0 0 0 7px #0f0f1a, 0 0 20px rgba(255, 71, 87, 0.45);
+    }
+
     .status-bar {
       background: #14142a;
       border-top: 1px solid #222;
@@ -137,10 +175,12 @@
 
   const PAD_ICONS = ['🔊', '🔔', '🎵', '⚡', '🎉', '💥', '🥁', '🎯'];
 
+  // Which corner to round for each pad index (inner corners face the center)
+  const INNER_CORNERS = ['', '', 'inner-br', 'inner-bl', 'inner-tr', 'inner-tl', '', ''];
+
   let ws = null;
 
   async function init() {
-    // Connect WebSocket
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}`);
 
@@ -153,7 +193,6 @@
       document.getElementById('conn-label').textContent = 'Соединение потеряно';
     };
 
-    // Load sound list
     let sounds = [];
     try {
       const res = await fetch('/sounds');
@@ -177,7 +216,7 @@
 
     for (let i = 0; i < 8; i++) {
       const pad = document.createElement('div');
-      pad.className = 'pad';
+      pad.className = 'pad' + (INNER_CORNERS[i] ? ' ' + INNER_CORNERS[i] : '');
 
       if (i < sounds.length) {
         const file = sounds[i];
@@ -187,7 +226,6 @@
           <div class="pad-icon">${PAD_ICONS[i]}</div>
           <div class="pad-name">${esc(name)}</div>
         `;
-        // iOS needs touchstart listener for :active to work
         pad.addEventListener('touchstart', () => {}, { passive: true });
         pad.addEventListener('click', () => sendPlay(file, pad));
       } else {
@@ -197,6 +235,17 @@
 
       grid.appendChild(pad);
     }
+
+    // Central stop button — absolutely positioned over the grid center
+    const stopBtn = document.createElement('button');
+    stopBtn.className = 'stop-center-btn';
+    stopBtn.textContent = 'STOP';
+    stopBtn.addEventListener('touchstart', () => {}, { passive: true });
+    stopBtn.addEventListener('click', () => {
+      if (!ws || ws.readyState !== 1) return;
+      ws.send(JSON.stringify({ type: 'stop_sound' }));
+    });
+    grid.appendChild(stopBtn);
   }
 
   function sendPlay(file, pad) {

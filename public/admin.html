@@ -471,6 +471,76 @@
       from { transform: translateX(40px); opacity: 0; }
       to   { transform: translateX(0); opacity: 1; }
     }
+
+    /* ── Scene mode layout ── */
+    body.scene-mode {
+      grid-template-columns: 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    body.scene-mode aside { display: none; }
+    body.scene-mode main {
+      display: block;
+      padding: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Scene canvas */
+    #scene-canvas {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+    body.scene-mode #scene-canvas { display: block; }
+
+    /* Scene cards */
+    .player-card.scene-card {
+      position: absolute;
+      width: 300px;
+      flex-direction: column;
+      margin-bottom: 0;
+      cursor: grab;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+      transition: border-color 0.3s, box-shadow 0.15s;
+    }
+    .player-card.scene-card:active { cursor: grabbing; }
+    .player-card.scene-card.is-dragging {
+      box-shadow: 0 12px 40px rgba(0,0,0,0.75);
+      opacity: 0.96;
+    }
+    .player-card.scene-card .player-avatar { width: 44px; height: 44px; font-size: 1.1rem; }
+    .player-card.scene-card .card-info { padding: 12px 14px; flex: none; }
+    .player-card.scene-card .player-name { font-size: 1rem; }
+    .player-card.scene-card .card-score {
+      border-left: none;
+      border-top: 1px solid #22223a;
+      height: 72px;
+    }
+    .player-card.scene-card .sc-btn { flex: 1; width: auto; font-size: 2rem; }
+    .player-card.scene-card .sc-val { flex: 1; font-size: 1.9rem; }
+
+    /* Scene mode: hide idle, float buzz display */
+    body.scene-mode .stage-idle { display: none !important; }
+    body.scene-mode .buzz-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 100;
+      background: rgba(15,15,26,0.97);
+      padding: 36px 44px;
+      border-radius: 24px;
+      border: 1px solid #2a2a40;
+      pointer-events: none;
+    }
+
+    /* Active view-mode button */
+    .header-btn.view-active {
+      background: #1e1e40;
+      color: #a29bfe;
+      border-color: #6c63ff;
+    }
   </style>
 </head>
 <body>
@@ -488,6 +558,8 @@
   </div>
   <button class="audio-unlock-btn" id="audio-unlock-btn">🔇 Активировать звук</button>
   <button class="header-btn" id="vol-btn">🔊 Громкость</button>
+  <button class="header-btn" id="stop-sound-btn">⏹ Стоп</button>
+  <button class="header-btn" id="view-mode-btn">🎯 Сцена</button>
   <a class="header-btn" href="/scoreboard.html" target="_blank">📊 Табло</a>
 </header>
 
@@ -526,6 +598,8 @@
     <div class="buzz-who" id="buzz-who"></div>
     <div class="audio-status" id="audio-status"></div>
   </div>
+
+  <div id="scene-canvas"></div>
 </main>
 
 <!-- QR modal -->
@@ -557,6 +631,13 @@
   const playerVolumes = {}; // id → gain, default 1
   let masterVolume = 1;
   let lastPlayerList = [];
+
+  // ── View mode ──
+  let viewMode = 'list'; // 'list' | 'scene'
+  const scenePositions = {};  // playerId → {x, y}
+  let sceneZCounter = 0;
+  let dragState = null;
+  let lastDragMoved = false;
 
   // ── Audio unlock ──
   const audioUnlockBtn = document.getElementById('audio-unlock-btn');
@@ -656,6 +737,45 @@
     });
   }
 
+  // ── Scene drag ──
+  document.addEventListener('mousemove', (e) => {
+    if (!dragState) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (!dragState.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    dragState.moved = true;
+    const x = Math.max(0, dragState.startLeft + dx);
+    const y = Math.max(0, dragState.startTop + dy);
+    dragState.card.style.left = x + 'px';
+    dragState.card.style.top = y + 'px';
+    scenePositions[dragState.id] = { x, y };
+  });
+  document.addEventListener('mouseup', () => {
+    if (dragState) {
+      lastDragMoved = dragState.moved;
+      dragState.card.classList.remove('is-dragging');
+      dragState = null;
+    }
+  });
+
+  // ── View mode switch ──
+  function switchMode(mode) {
+    viewMode = mode;
+    document.body.classList.toggle('scene-mode', mode === 'scene');
+    const btn = document.getElementById('view-mode-btn');
+    if (mode === 'scene') {
+      btn.textContent = '📋 Список';
+      btn.classList.add('view-active');
+    } else {
+      btn.textContent = '🎯 Сцена';
+      btn.classList.remove('view-active');
+    }
+    renderPlayers(lastPlayerList);
+  }
+  document.getElementById('view-mode-btn').addEventListener('click', () => {
+    switchMode(viewMode === 'list' ? 'scene' : 'list');
+  });
+
   // ── WebSocket ──
   ws.onopen = () => {
     ws.send(JSON.stringify({ type: 'admin' }));
@@ -673,6 +793,7 @@
     if (msg.type === 'play')       { showBuzz(msg.name, msg.id); await playAudio(msg.id); }
     if (msg.type === 'state')      applyState(msg);
     if (msg.type === 'play_sound') playSoundboardSound(msg.file);
+    if (msg.type === 'stop_sound') stopSoundboard();
   };
 
   // ── Exclusive mode toggle ──
@@ -687,14 +808,17 @@
   // ── Player list ──
   function renderPlayers(list) {
     lastPlayerList = list;
-    const container = document.getElementById('player-list');
     document.getElementById('player-count').textContent = list.length ? `${list.length} / 6` : '';
+    if (viewMode === 'scene') renderSceneMode(list);
+    else renderListMode(list);
+  }
 
+  function renderListMode(list) {
+    const container = document.getElementById('player-list');
     if (list.length === 0) {
       container.innerHTML = '<p class="no-players">Никто не подключился</p>';
       return;
     }
-
     container.innerHTML = list.map(p => `
       <div class="player-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}">
         <div class="card-info"${p.hasAudio ? ` data-id="${p.id}"` : ''}>
@@ -712,14 +836,73 @@
         </div>
       </div>
     `).join('');
-
     container.querySelectorAll('.card-info[data-id]').forEach(info => {
       info.addEventListener('click', () => previewPlayerAudio(info.dataset.id, info.closest('.player-card')));
     });
-
     container.querySelectorAll('.sc-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         ws.send(JSON.stringify({ type: 'score_update', id: btn.dataset.id, delta: Number(btn.dataset.delta) }));
+      });
+    });
+  }
+
+  function autoScenePos(idx) {
+    const cols = 4, cardW = 300, cardH = 130, padX = 24, padY = 20;
+    return {
+      x: padX + (idx % cols) * (cardW + padX),
+      y: padY + Math.floor(idx / cols) * (cardH + padY)
+    };
+  }
+
+  function renderSceneMode(list) {
+    const canvas = document.getElementById('scene-canvas');
+
+    // Auto-position players without saved coordinates
+    list.forEach((p, i) => {
+      if (!scenePositions[p.id]) scenePositions[p.id] = autoScenePos(i);
+    });
+
+    canvas.innerHTML = list.map(p => {
+      const pos = scenePositions[p.id];
+      return `<div class="player-card scene-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}" data-scene-id="${p.id}" style="left:${pos.x}px;top:${pos.y}px">
+        <div class="card-info"${p.hasAudio ? ` data-id="${p.id}"` : ''}>
+          <div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>
+          <div class="player-info">
+            <div class="player-name">${esc(p.name)}</div>
+            <div class="player-status">${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
+            ${p.hasAudio ? '<div class="play-hint">нажми прослушать</div>' : ''}
+          </div>
+        </div>
+        <div class="card-score">
+          <button class="sc-btn sc-minus" data-id="${p.id}" data-delta="-1">−</button>
+          <span class="sc-val">${p.score}</span>
+          <button class="sc-btn sc-plus"  data-id="${p.id}" data-delta="1">+</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    canvas.querySelectorAll('.card-info[data-id]').forEach(info => {
+      info.addEventListener('click', () => {
+        if (lastDragMoved) { lastDragMoved = false; return; }
+        previewPlayerAudio(info.dataset.id, info.closest('.player-card'));
+      });
+    });
+
+    canvas.querySelectorAll('.sc-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ws.send(JSON.stringify({ type: 'score_update', id: btn.dataset.id, delta: Number(btn.dataset.delta) }));
+      });
+    });
+
+    canvas.querySelectorAll('.scene-card').forEach(card => {
+      const id = card.dataset.sceneId;
+      card.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.sc-btn')) return;
+        e.preventDefault();
+        const pos = scenePositions[id] || { x: 0, y: 0 };
+        dragState = { card, id, startX: e.clientX, startY: e.clientY, startLeft: pos.x, startTop: pos.y, moved: false };
+        card.classList.add('is-dragging');
+        card.style.zIndex = ++sceneZCounter;
       });
     });
   }
@@ -785,23 +968,36 @@
   }
 
   // ── Soundboard playback ──
+  let soundboardSource = null;
+
   async function playSoundboardSound(file) {
     try {
       if (audioCtx.state === 'suspended') await audioCtx.resume();
       const res = await fetch(`/sounds/${encodeURIComponent(file)}`);
       if (!res.ok) return;
       const decoded = await audioCtx.decodeAudioData(await res.arrayBuffer());
-      const source = audioCtx.createBufferSource();
-      source.buffer = decoded;
+      stopSoundboard();
+      soundboardSource = audioCtx.createBufferSource();
+      soundboardSource.buffer = decoded;
       const gain = audioCtx.createGain();
       gain.gain.value = masterVolume;
-      source.connect(gain);
+      soundboardSource.connect(gain);
       gain.connect(audioCtx.destination);
-      source.start(0);
+      soundboardSource.onended = () => { soundboardSource = null; };
+      soundboardSource.start(0);
     } catch (err) {
       console.error('Soundboard error:', err);
     }
   }
+
+  function stopSoundboard() {
+    if (soundboardSource) {
+      try { soundboardSource.stop(); } catch {}
+      soundboardSource = null;
+    }
+  }
+
+  document.getElementById('stop-sound-btn').addEventListener('click', stopSoundboard);
 
   // ── Admin preview ──
   let previewSource = null;

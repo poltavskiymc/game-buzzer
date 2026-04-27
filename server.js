@@ -151,6 +151,14 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      case 'stop_sound': {
+        // Stop soundboard playback on admin side
+        if (adminWs?.readyState === 1) {
+          adminWs.send(JSON.stringify({ type: 'stop_sound' }));
+        }
+        break;
+      }
+
       case 'buzz': {
         const player = players.get(ws);
         if (!player?.audio) {
