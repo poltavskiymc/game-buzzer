@@ -541,6 +541,35 @@
       color: #a29bfe;
       border-color: #6c63ff;
     }
+  .ble-btn {
+    margin-left: 8px;
+    background: #6c63ff;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 5px 13px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ble-btn:hover { background: #5a52d5; }
+
+  .ble-card-actions { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+  .ble-action-btn {
+    background: #1c1c3a;
+    border: 1px solid #2a2a50;
+    border-radius: 10px;
+    color: #aaa;
+    font-size: 0.68rem;
+    padding: 3px 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    line-height: 1.4;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ble-action-btn:hover { background: #242450; color: #fff; border-color: #4a4a80; }
   </style>
 </head>
 <body>
@@ -561,6 +590,7 @@
   <button class="header-btn" id="stop-sound-btn">⏹ Стоп</button>
   <button class="header-btn" id="view-mode-btn">🎯 Сцена</button>
   <a class="header-btn" href="/scoreboard.html" target="_blank">📊 Табло</a>
+  <button class="ble-btn" id="ble-btn" onclick="BLEButtons.connect()">🎮 BLE кнопка</button>
 </header>
 
 <aside>
@@ -707,7 +737,7 @@
       for (const p of playersWithAudio) {
         const vol = playerVolumes[p.id] ?? 1;
         html += `<div class="vol-row">
-          <span class="vol-row-label">${esc(p.name)}</span>
+          <span class="vol-row-label">${p.isBle ? '🎮 ' : ''}${esc(p.name)}</span>
           <input class="vol-slider player-vol-slider" type="range" min="0.2" max="4" step="0.1"
             value="${vol}" data-id="${p.id}">
           <span class="vol-pct" id="pvol-pct-${p.id}">${Math.round(vol * 100)}%</span>
@@ -794,6 +824,7 @@
     if (msg.type === 'state')      applyState(msg);
     if (msg.type === 'play_sound') playSoundboardSound(msg.file);
     if (msg.type === 'stop_sound') stopSoundboard();
+    if (msg.type === 'ble_joined') bleDeviceToId.set(msg.deviceId, msg.id);
   };
 
   // ── Exclusive mode toggle ──
@@ -813,16 +844,43 @@
     else renderListMode(list);
   }
 
+  function playerAvatar(p) {
+    return p.isBle
+      ? `<div class="player-avatar" style="background:#00b4d8">🎮</div>`
+      : `<div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>`;
+  }
+
   function renderListMode(list) {
     const container = document.getElementById('player-list');
     if (list.length === 0) {
       container.innerHTML = '<p class="no-players">Никто не подключился</p>';
       return;
     }
-    container.innerHTML = list.map(p => `
+    container.innerHTML = list.map(p => p.isBle ? `
+      <div class="player-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}">
+        <div class="card-info" data-id="${p.id}">
+          ${playerAvatar(p)}
+          <div class="player-info">
+            <div class="player-name">${esc(p.name)}</div>
+            <div class="player-status">📶 BLE · ${p.hasAudio ? '✓ Звук' : 'Нет звука'}</div>
+            <div class="ble-card-actions">
+              <button class="ble-action-btn ble-name-btn" data-id="${p.id}">✏️ Имя</button>
+              <button class="ble-action-btn ble-audio-btn" data-id="${p.id}">🎵 ${p.hasAudio ? 'Сменить' : 'Загрузить звук'}</button>
+              <input type="file" accept="audio/*" style="display:none" class="ble-audio-input" data-id="${p.id}">
+            </div>
+            ${p.hasAudio ? '<div class="play-hint">нажми чтобы прослушать</div>' : ''}
+          </div>
+        </div>
+        <div class="card-score">
+          <button class="sc-btn sc-minus" data-id="${p.id}" data-delta="-1">−</button>
+          <span class="sc-val">${p.score}</span>
+          <button class="sc-btn sc-plus"  data-id="${p.id}" data-delta="1">+</button>
+        </div>
+      </div>
+    ` : `
       <div class="player-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}">
         <div class="card-info"${p.hasAudio ? ` data-id="${p.id}"` : ''}>
-          <div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>
+          ${playerAvatar(p)}
           <div class="player-info">
             <div class="player-name">${esc(p.name)}</div>
             <div class="player-status">${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
@@ -836,12 +894,36 @@
         </div>
       </div>
     `).join('');
+
     container.querySelectorAll('.card-info[data-id]').forEach(info => {
       info.addEventListener('click', () => previewPlayerAudio(info.dataset.id, info.closest('.player-card')));
     });
     container.querySelectorAll('.sc-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         ws.send(JSON.stringify({ type: 'score_update', id: btn.dataset.id, delta: Number(btn.dataset.delta) }));
+      });
+    });
+    container.querySelectorAll('.ble-name-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const p = lastPlayerList.find(pl => pl.id === btn.dataset.id);
+        const newName = prompt('Имя игрока:', p?.name || '');
+        if (newName !== null && newName.trim()) {
+          ws.send(JSON.stringify({ type: 'ble_rename', id: btn.dataset.id, name: newName.trim() }));
+        }
+      });
+    });
+    container.querySelectorAll('.ble-audio-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        container.querySelector(`.ble-audio-input[data-id="${btn.dataset.id}"]`)?.click();
+      });
+    });
+    container.querySelectorAll('.ble-audio-input').forEach(input => {
+      input.addEventListener('change', async () => {
+        if (!input.files[0]) return;
+        const ab = await input.files[0].arrayBuffer();
+        await fetch(`/audio-ble/${input.dataset.id}`, { method: 'PUT', body: ab });
       });
     });
   }
@@ -866,10 +948,10 @@
       const pos = scenePositions[p.id];
       return `<div class="player-card scene-card ${p.hasAudio ? 'has-audio' : ''}" id="card-${p.id}" data-scene-id="${p.id}" style="left:${pos.x}px;top:${pos.y}px">
         <div class="card-info"${p.hasAudio ? ` data-id="${p.id}"` : ''}>
-          <div class="player-avatar">${esc(p.name[0].toUpperCase())}</div>
+          ${playerAvatar(p)}
           <div class="player-info">
             <div class="player-name">${esc(p.name)}</div>
-            <div class="player-status">${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
+            <div class="player-status">${p.isBle ? '📶 BLE · ' : ''}${p.hasAudio ? 'Звук записан' : 'Нет звука'}</div>
             ${p.hasAudio ? '<div class="play-hint">нажми прослушать</div>' : ''}
           </div>
         </div>
@@ -1041,6 +1123,22 @@
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   }
+
+  // ── BLE players ──
+  const bleDeviceToId = new Map(); // deviceId → server player id
+
+  window.addEventListener('bleconnected', (e) => {
+    const { deviceId, deviceName } = e.detail;
+    if (!bleDeviceToId.has(deviceId)) {
+      ws.send(JSON.stringify({ type: 'ble_join', deviceId, name: deviceName || '' }));
+    }
+  });
+
+  window.addEventListener('blepress', (e) => {
+    const id = bleDeviceToId.get(e.detail.deviceId);
+    if (id) ws.send(JSON.stringify({ type: 'buzz_ble', id }));
+  });
 </script>
+<script src="ble-button.js"></script>
 </body>
 </html>

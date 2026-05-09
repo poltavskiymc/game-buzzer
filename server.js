@@ -51,12 +51,30 @@ app.get('/sounds', (req, res) => {
   }
 });
 
-// Serve saved audio by player id
+// Serve saved audio by player id (regular or BLE)
 app.get('/audio/:id', (req, res) => {
   const player = [...players.values()].find(p => p.id === req.params.id);
-  if (!player?.audio) return res.sendStatus(404);
-  res.set('Content-Type', detectAudioType(player.audio));
-  res.send(player.audio);
+  if (player?.audio) {
+    res.set('Content-Type', detectAudioType(player.audio));
+    res.send(player.audio);
+    return;
+  }
+  const bleAudio = bleAudios.get(req.params.id);
+  if (bleAudio) {
+    res.set('Content-Type', detectAudioType(bleAudio));
+    res.send(bleAudio);
+    return;
+  }
+  res.sendStatus(404);
+});
+
+// Upload audio for a BLE player
+app.put('/audio-ble/:id', express.raw({ type: '*/*', limit: '20mb' }), (req, res) => {
+  const bleP = blePlayers.get(req.params.id);
+  if (!bleP) return res.sendStatus(404);
+  bleAudios.set(req.params.id, req.body);
+  broadcastPlayerList();
+  res.sendStatus(200);
 });
 
 const CERTS_DIR = process.env.CERTS_DIR || path.join(__dirname, 'certs');
@@ -76,9 +94,12 @@ const server = certsExist
 
 const wss = new WebSocketServer({ server });
 
-const players = new Map(); // ws → { id, name, audio }
+const players = new Map();    // ws → { id, name, audio, score }
+const blePlayers = new Map(); // id → { id, name, score }
+const bleAudios  = new Map(); // id → Buffer
 let adminWs = null;
 let idCounter = 0;
+let bleIdCounter = 0;
 let exclusiveMode = true; // только первый buzz проигрывается
 let buzzLocked = false;   // кто-то уже нажал в этом раунде
 
@@ -116,11 +137,44 @@ wss.on('connection', (ws) => {
         break;
 
       case 'score_update': {
-        const target = [...players.values()].find(p => p.id === msg.id);
+        const target = [...players.values()].find(p => p.id === msg.id)
+          ?? blePlayers.get(msg.id);
         if (target) {
           target.score = (target.score || 0) + msg.delta;
           broadcastPlayerList();
         }
+        break;
+      }
+
+      case 'ble_join': {
+        const id = `ble-${++bleIdCounter}`;
+        const name = (msg.name || '').trim() || `Кнопка ${bleIdCounter}`;
+        blePlayers.set(id, { id, name, score: 0 });
+        if (adminWs?.readyState === 1) {
+          adminWs.send(JSON.stringify({ type: 'ble_joined', deviceId: msg.deviceId, id }));
+        }
+        broadcastPlayerList();
+        break;
+      }
+
+      case 'ble_rename': {
+        const bleP = blePlayers.get(msg.id);
+        if (bleP && msg.name?.trim()) {
+          bleP.name = msg.name.trim();
+          broadcastPlayerList();
+        }
+        break;
+      }
+
+      case 'buzz_ble': {
+        const bleP = blePlayers.get(msg.id);
+        if (!bleP) break;
+        if (exclusiveMode && buzzLocked) break;
+        if (exclusiveMode) buzzLocked = true;
+        if (adminWs?.readyState === 1) {
+          adminWs.send(JSON.stringify({ type: 'play', name: bleP.name, id: bleP.id }));
+        }
+        if (exclusiveMode) broadcastState();
         break;
       }
 
@@ -193,12 +247,14 @@ function broadcastState() {
 }
 
 function broadcastPlayerList() {
-  const list = [...players.values()].map(p => ({
-    id: p.id,
-    name: p.name,
-    hasAudio: !!p.audio,
-    score: p.score || 0,
-  }));
+  const list = [
+    ...[...players.values()].map(p => ({
+      id: p.id, name: p.name, hasAudio: !!p.audio, score: p.score || 0,
+    })),
+    ...[...blePlayers.values()].map(p => ({
+      id: p.id, name: p.name, hasAudio: bleAudios.has(p.id), score: p.score || 0, isBle: true,
+    })),
+  ];
   const msg = JSON.stringify({ type: 'players', list });
   wss.clients.forEach(client => {
     if (client.readyState === 1) client.send(msg);
